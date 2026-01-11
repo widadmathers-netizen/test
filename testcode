@@ -1,0 +1,123 @@
+# This is a temp Main.PY code to test the 4 py files by WER 
+# Import the functions responsible for loading orders
+# and retrieving orders for a specific day number.
+# This keeps data processing separate from user interaction.
+from orders_by_date import create_loader, get_day_orders
+
+
+# Path to the CSV file containing the raw order data.
+# The file is loaded once and reused during execution.
+# It is best to put the
+CSV_PATH = "order_details.csv"
+
+
+def display_day_orders(payload: dict):
+    """
+    Displays all orders for a selected day in a restaurant order/ market receipt like format.
+    This function is responsible ONLY for presentation.
+    It does not modify data or perform calculations.
+    """
+
+    # Visual header to clearly separate output in the console
+    print("\n==============================")
+
+    # Display the selected day number and the corresponding real date
+    print(f"Orders for day {payload['day_number']} ({payload['day']})")
+
+    print("==============================\n")
+
+    # Retrieve the list of orders safely from the payload
+    # If 'orders' is missing, an empty list is used instead
+    orders = payload.get("orders", [])
+
+    # Handle the case where no orders exist for the selected day
+    if not orders:
+        print("No orders for this day.")
+        return
+
+    # Iterate through each order in FIFO order
+    for order in orders:
+        # Display the order identifier
+        print(f"Order #{order['order_id']}")
+
+        # Print a separator line for readability
+        # '-' * 30 prints 30 dashes
+        print("-" * 30)
+
+        # Iterate through each item (recipe) in the order
+        for item in order["items"]:
+            # Quantity of the recipe ordered
+            qty = item["quantity"]
+
+            # Name of the recipe
+            name = item["recipe_name"]
+
+            # Display recipe quantity and name
+            print(f"{qty} x {name}")
+
+            # Indicate that the following lines describe the recipe ingredients
+            print("  Ingredients:")
+
+            # Iterate through the ingredients of the recipe
+            for ing in item["ingredients_for_item"]:
+                # Base quantity of the ingredient per recipe
+                ing_qty = ing["quantity"]
+
+                # Unit of measurement (kg, unit, liter, etc.)
+                ing_unit = ing["unit"]
+
+                # Name of the ingredient
+                ing_name = ing["ingredient_name"]
+
+                # Display ingredient details in an indented, readable format
+                print(f"    - {ing_name}: {ing_qty} {ing_unit}")
+
+            # Blank line to visually separate items within the same order
+            print()
+
+        # Print a separator line to indicate the end of the order
+        print("=" * 30)
+
+
+def main():
+    """
+    Program entry point.
+
+    Handles user interaction:
+    - Loads the data
+    - Displays available day numbers
+    - Asks the user to choose a day
+    - Displays the corresponding orders
+    """
+
+    # Create the loader object that reads the CSV file once
+    # and prepares the date-to-day-number mapping
+    loader = create_loader(CSV_PATH)
+
+    # Display the available day numbers to guide user input
+    print("Available days:", loader.get_available_days())
+
+    # Ask the user to enter a day number
+    # Convert input to integer and handle invalid input
+    try:
+        day_number = int(input("Enter day number: "))
+    except ValueError:
+        print("Please enter a valid number.")
+        return
+
+    # Retrieve orders for the selected day
+    # Handle invalid day numbers gracefully
+    try:
+        payload = get_day_orders(loader, day_number)
+    except ValueError as e:
+        print(e)
+        return
+
+    # Display the retrieved orders using the dedicated display function
+    display_day_orders(payload)
+
+
+# Ensure this script only runs when executed directly
+# and not when imported as a module
+if __name__ == "__main__":
+    main()
